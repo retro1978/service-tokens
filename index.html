@@ -53,6 +53,14 @@ nav a.on{background:var(--num);color:#1a1600}
 .col li{border-top:1px solid var(--line);padding:5px 0;font-size:13px;display:flex;flex-direction:column}
 .col li b{font-family:"Red Hat Display",sans-serif;font-size:17px;color:var(--num)}
 .col li span{color:var(--mute);overflow-wrap:anywhere}
+.col li.tk{padding:0}
+.tk button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;width:100%;padding:5px 4px;border-radius:8px;cursor:grab}
+.tk button:hover{background:#ffffff10}
+.tk button:focus-visible{outline:3px solid var(--num);outline-offset:-2px}
+.col li.gone b{color:var(--mute);text-decoration:line-through}
+.col li i{font-style:normal;font-size:12px;color:var(--go)}
+.col.over{outline:3px dashed var(--num);outline-offset:-3px}
+.tk.drag{opacity:.4}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
@@ -76,6 +84,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 </style>
 <main class="wrap" id="reception">
   <section class="board" id="board" aria-label="Today's tokens by office"></section>
+  <p class="note" style="margin:6px 2px 0">To move a car to another office, tap its token, or drag it to the other column.</p>
   <div class="grid">
     <form class="card" id="form">
       <h2>New car</h2>
@@ -92,9 +101,18 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
           <div>Your token</div>
           <div class="big" id="tNum"></div>
           <div class="who" id="tWho"></div>
+          <div class="pos" id="tFrom" hidden></div>
           <div class="pos">Take a photo of this number</div>
           <div class="tickrow"><a id="tTeams" href="#" target="_blank" rel="noopener" hidden>Send on Teams</a><a id="tMail" href="#" target="_blank" rel="noopener" hidden>Email advisor</a></div>
         </div>
+      </div>
+      <div id="movePanel" hidden>
+        <h2>Move <span id="mvCode" style="color:var(--num)"></span></h2>
+        <p class="note" id="mvWho"></p>
+        <label for="mvTo">Move to</label>
+        <select id="mvTo"></select>
+        <div style="display:flex;gap:8px;margin-top:18px"><button type="button" id="mvGo" style="flex:1;min-height:56px;font-size:18px">Move car</button><button type="button" class="ghost" id="mvNo">Cancel</button></div>
+        <p class="note">The car gets a new number in the new office, like A3 → C5, so letters never mix. The old number stays crossed out.</p>
       </div>
     </section>
   </div>
@@ -130,8 +148,10 @@ const label = o => S.offices[o.L]?.name || 'Office ' + o.no;
 function draw() {
   $('board').innerHTML = OFFICES.map(o => {
     const w = lineOf(o.L);
-    return '<div class="col"><h3>Office ' + o.no + '</h3><span class="L">' + o.L + '</span><span class="nm">' + esc(S.offices[o.L]?.name || '–') + '</span><ol>'
-      + w.map(t => '<li><b>' + esc(t.letter + t.n) + '</b><span>' + esc(t.plate) + '</span></li>').join('') + '</ol></div>';
+    return '<div class="col" data-col="' + o.L + '"><h3>Office ' + o.no + '</h3><span class="L">' + o.L + '</span><span class="nm">' + esc(S.offices[o.L]?.name || '–') + '</span><ol>'
+      + w.map(t => t.movedTo
+        ? '<li class="gone"><b>' + esc(t.letter + t.n) + '</b><span>' + esc(t.plate) + '</span><i>moved to ' + esc(t.movedTo) + '</i></li>'
+        : '<li class="tk" draggable="true" data-id="' + t.letter + t.n + '"><button type="button" aria-label="Move ' + t.letter + t.n + '"><b>' + esc(t.letter + t.n) + '</b><span>' + esc(t.plate) + '</span>' + (t.from ? '<i>from ' + esc(t.from) + '</i>' : '') + '</button></li>').join('') + '</ol></div>';
   }).join('');
   const sel = $('adv'), cur = sel.value;
   const opts = '<option value="">Choose the advisor…</option>' + OFFICES.map(o => '<option value="' + o.L + '">' + o.L + ' · ' + esc(label(o)) + '</option>').join('');
@@ -152,21 +172,63 @@ $('form').addEventListener('submit', e => {
   const t = { day, n, letter: o.L, office: o.no, plate, created: Date.now() };
   S.tokens.push(t);
   if (!save()) return;
-  const code = o.L + n;
-  $('lastEmpty').hidden = true; $('lastTicket').hidden = false;
+  showTicket(t);
+  $('plate').value = ''; $('adv').value = '';
+  draw();
+});
+
+function showTicket(t) {
+  const o = OFFICES.find(x => x.L === t.letter), a = S.offices[o.L] || {}, code = t.letter + t.n;
+  $('movePanel').hidden = true; $('lastEmpty').hidden = true; $('lastTicket').hidden = false;
   $('tNum').textContent = code;
-  $('tWho').textContent = plate + ' · Office ' + o.no + (a.name ? ' · ' + a.name : '');
-  const msg = 'Token ' + code + ' - car ' + plate + ' - is waiting for you at reception.';
+  $('tWho').textContent = t.plate + ' · Office ' + o.no + (a.name ? ' · ' + a.name : '');
+  $('tFrom').hidden = !t.from; $('tFrom').textContent = t.from ? 'Moved from ' + t.from : '';
+  const msg = 'Token ' + code + ' - car ' + t.plate + (t.from ? ' - moved to you from ' + t.from : '') + ' - is waiting for you at reception.';
   const mail = okMail(a.email);
   $('tTeams').hidden = $('tMail').hidden = !mail;
   if (mail) {
     $('tTeams').href = 'https://teams.microsoft.com/l/chat/0/0?users=' + encodeURIComponent(a.email) + '&message=' + encodeURIComponent(msg);
-    $('tMail').href = 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(a.email) + '&subject=' + encodeURIComponent('Token ' + code + ' - ' + plate) + '&body=' + encodeURIComponent(msg);
+    $('tMail').href = 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(a.email) + '&subject=' + encodeURIComponent('Token ' + code + ' - ' + t.plate) + '&body=' + encodeURIComponent(msg);
   }
-  $('plate').value = ''; $('adv').value = '';
   say(mail ? '' : 'Office ' + o.no + ' has no email yet, so there is no Teams button. Add it under "Offices and advisors".');
-  draw();
+}
+
+// why: moving a car gives it a new number in the new office, so A and C numbers never mix
+const findTk = id => S.tokens.find(t => t.letter + t.n === id && !t.movedTo);
+function moveTo(t, L) {
+  if (!t || t.letter === L) return;
+  const o = OFFICES.find(x => x.L === L);
+  const n = lineOf(L).reduce((m, x) => Math.max(m, x.n), 0) + 1;
+  const nt = { day, n, letter: L, office: o.no, plate: t.plate, created: Date.now(), from: t.letter + t.n };
+  t.movedTo = L + n;
+  S.tokens.push(nt);
+  if (!save()) { delete t.movedTo; S.tokens.pop(); return; }
+  draw(); showTicket(nt);
+}
+let moving = null;
+function openMove(t) {
+  moving = t;
+  $('lastEmpty').hidden = true; $('lastTicket').hidden = true; $('movePanel').hidden = false;
+  $('mvCode').textContent = t.letter + t.n;
+  $('mvWho').textContent = 'Car ' + t.plate + ', now in Office ' + t.office + '.';
+  $('mvTo').innerHTML = '<option value="">Choose the new office…</option>' + OFFICES.filter(o => o.L !== t.letter).map(o => '<option value="' + o.L + '">' + o.L + ' · ' + esc(label(o)) + '</option>').join('');
+  $('mvTo').focus();
+  $('last').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('board').addEventListener('click', e => {
+  const li = e.target.closest('li.tk'); if (!li) return;
+  const t = findTk(li.dataset.id); if (t) openMove(t);
 });
+$('mvGo').addEventListener('click', () => {
+  if (!$('mvTo').value) { say('Choose the new office.'); $('mvTo').focus(); return; }
+  moveTo(moving, $('mvTo').value); moving = null;
+});
+$('mvNo').addEventListener('click', () => { moving = null; $('movePanel').hidden = true; $('lastEmpty').hidden = $('tNum').textContent !== ''; $('lastTicket').hidden = $('tNum').textContent === ''; });
+// drag and drop, for the PC
+$('board').addEventListener('dragstart', e => { const li = e.target.closest?.('li.tk'); if (!li) return; e.dataTransfer.setData('text/plain', li.dataset.id); e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); });
+$('board').addEventListener('dragend', e => { e.target.closest?.('li.tk')?.classList.remove('drag'); document.querySelectorAll('.col.over').forEach(c => c.classList.remove('over')); });
+$('board').addEventListener('dragover', e => { const c = e.target.closest('.col'); if (!c) return; e.preventDefault(); document.querySelectorAll('.col.over').forEach(x => x !== c && x.classList.remove('over')); c.classList.add('over'); });
+$('board').addEventListener('drop', e => { const c = e.target.closest('.col'); if (!c) return; e.preventDefault(); c.classList.remove('over'); moveTo(findTk(e.dataTransfer.getData('text/plain')), c.dataset.col); });
 
 $('setup').addEventListener('click', e => {
   const L = e.target.dataset?.save;
