@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service tokens</title>
+<meta name="description" content="A token machine for a car service centre reception with six offices, A to F. The receptionist types the car plate, chooses the advisor from a list and generates a token such as A1, then sends it to the advisor on Microsoft Teams or by email. Six columns show each office&#39;s tokens for today. Dark navy screen with big yellow numbers, like a bank ticket machine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#14204a;--line:#24326a;--ink:#eef1ff;--mute:#9aa6d6;--num:#f7e463;--go:#4fc1c6;--blue:#3b4fd8;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:0 18px;font-weight:600;cursor:pointer;background:var(--go);color:#062027}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.red{background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--num);outline-offset:2px}
+input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#0e1a40;color:var(--ink);padding:0 14px}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding-block:14px}
+header h1{font-size:28px}
+nav{display:flex;gap:6px;background:#0b1433aa;border-radius:14px;padding:4px}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 16px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+nav a.on{background:var(--num);color:#1a1600}
+#status{width:100%;font-size:13px;color:#dfe4ff}
+#status:empty{display:none}
+</style>
+<header><div class="wrap">
+  <h1>Service tokens</h1>
+    <div id="status"></div>
+</div></header>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:8px}
+@media(max-width:560px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 8px;min-height:150px}
+.col h3{margin:0;text-align:center;font-family:"Red Hat Display",sans-serif;font-size:15px;color:var(--mute)}
+.col .L{display:block;text-align:center;font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:34px;color:var(--num);line-height:1.1}
+.col .nm{display:block;text-align:center;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col ol{list-style:none;margin:8px 0 0;padding:0}
+.col li{border-top:1px solid var(--line);padding:5px 0;font-size:13px;display:flex;flex-direction:column}
+.col li b{font-family:"Red Hat Display",sans-serif;font-size:17px;color:var(--num)}
+.col li span{color:var(--mute);overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card h2{font-size:22px;margin-bottom:4px}
+.offices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.offices button{min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:var(--blue);color:var(--ink)}
+.offices button b{font-family:"Red Hat Display",sans-serif;font-size:26px;color:var(--num)}
+.offices button span{font-size:12px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ticket{text-align:center;padding:22px 18px;border-radius:18px;background:var(--num);color:#141100}
+.ticket .big{font-size:clamp(88px,22vw,150px)}
+.ticket .who{font-weight:600;font-size:20px}
+.ticket .pos{font-size:15px;margin-top:2px}
+.tickrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.tickrow a{background:#141100;color:var(--num);border-radius:12px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+details{margin-top:16px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.setrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.setrow b{font-family:"Red Hat Display",sans-serif;font-size:20px;color:var(--num)}
+@media(max-width:600px){.setrow{grid-template-columns:3.2em minmax(0,1fr)}.setrow input:last-of-type,.setrow button{grid-column:2}}
+</style>
+<main class="wrap" id="reception">
+  <section class="board" id="board" aria-label="Today's tokens by office"></section>
+  <div class="grid">
+    <form class="card" id="form">
+      <h2>New car</h2>
+      <label for="plate">Car plate</label>
+      <input id="plate" name="plate" autocomplete="off" placeholder="e.g. AD 12345" required>
+      <label for="adv">Advisor</label>
+      <select id="adv" name="adv"></select>
+      <button id="give" type="submit" style="width:100%;margin-top:18px;min-height:56px;font-size:18px">Generate token</button>
+    </form>
+    <section class="card" id="last">
+      <div class="empty" id="lastEmpty">The token shows here, big, for the customer to take a photo. Then send it to the advisor on Teams or by email.</div>
+      <div id="lastTicket" hidden>
+        <div class="ticket">
+          <div>Your token</div>
+          <div class="big" id="tNum"></div>
+          <div class="who" id="tWho"></div>
+          <div class="pos">Take a photo of this number</div>
+          <div class="tickrow"><a id="tTeams" href="#" target="_blank" rel="noopener" hidden>Send on Teams</a><a id="tMail" href="#" target="_blank" rel="noopener" hidden>Email advisor</a></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <details class="card" style="margin-top:16px">
+    <summary>Offices and advisors</summary>
+    <p class="note">Six offices, 1 to 6, with letters A to F. Office 1's tokens go A1, A2, A3… Every count starts again from 1 each day. Everything is kept on this phone only.</p>
+    <div id="setup"></div>
+    <p><button type="button" class="ghost" id="clean">Clear today's tokens</button> <span class="note" id="cleanMsg"></span></p>
+  </details>
+</main>
+
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+// why: six offices, each with its own letter, so A1 and B1 never mix up
+const OFFICES = ['A','B','C','D','E','F'].map((L, i) => ({ L, no: i + 1 }));
+const KEY = 'service-tokens-v1';
+let day = today();
+const say = t => $('status').textContent = t;
+const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m || '');
+// why: no sign-in at all, so everything is kept on this phone only
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { say('This browser will not save. Turn off Private Browsing.'); return false; } }
+const S = Object.assign({ offices: {}, tokens: [] }, load());
+S.tokens = S.tokens.filter(t => t.day === day);   // a new day starts from 1
+save();
+const lineOf = L => S.tokens.filter(t => t.letter === L && t.day === day).sort((a, b) => a.n - b.n);
+const label = o => S.offices[o.L]?.name || 'Office ' + o.no;
+
+function draw() {
+  $('board').innerHTML = OFFICES.map(o => {
+    const w = lineOf(o.L);
+    return '<div class="col"><h3>Office ' + o.no + '</h3><span class="L">' + o.L + '</span><span class="nm">' + esc(S.offices[o.L]?.name || '–') + '</span><ol>'
+      + w.map(t => '<li><b>' + esc(t.letter + t.n) + '</b><span>' + esc(t.plate) + '</span></li>').join('') + '</ol></div>';
+  }).join('');
+  const sel = $('adv'), cur = sel.value;
+  const opts = '<option value="">Choose the advisor…</option>' + OFFICES.map(o => '<option value="' + o.L + '">' + o.L + ' · ' + esc(label(o)) + '</option>').join('');
+  if (sel.dataset.h !== opts) { sel.innerHTML = opts; sel.dataset.h = opts; sel.value = cur; }
+}
+$('setup').innerHTML = OFFICES.map(o => '<div class="setrow"><b>' + o.no + ' ' + o.L + '</b><input id="n' + o.L + '" placeholder="Advisor name" autocomplete="off" aria-label="Office ' + o.no + ' advisor name"><input id="m' + o.L + '" type="email" placeholder="Work email (Teams / Outlook)" autocomplete="off" aria-label="Office ' + o.no + ' advisor email"><button type="button" class="ghost" data-save="' + o.L + '">Save</button></div>').join('');
+for (const o of OFFICES) { $('n' + o.L).value = S.offices[o.L]?.name || ''; $('m' + o.L).value = S.offices[o.L]?.email || ''; }
+say(''); draw();
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (today() !== day) { day = today(); S.tokens = []; }
+  const plate = $('plate').value.trim().toUpperCase(), o = OFFICES.find(x => x.L === $('adv').value);
+  if (!plate) { say('Type the car plate first.'); $('plate').focus(); return; }
+  if (!o) { say('Choose the advisor.'); $('adv').focus(); return; }
+  const a = S.offices[o.L] || {};
+  const n = lineOf(o.L).reduce((m, t) => Math.max(m, t.n), 0) + 1;
+  const t = { day, n, letter: o.L, office: o.no, plate, created: Date.now() };
+  S.tokens.push(t);
+  if (!save()) return;
+  const code = o.L + n;
+  $('lastEmpty').hidden = true; $('lastTicket').hidden = false;
+  $('tNum').textContent = code;
+  $('tWho').textContent = plate + ' · Office ' + o.no + (a.name ? ' · ' + a.name : '');
+  const msg = 'Token ' + code + ' - car ' + plate + ' - is waiting for you at reception.';
+  const mail = okMail(a.email);
+  $('tTeams').hidden = $('tMail').hidden = !mail;
+  if (mail) {
+    $('tTeams').href = 'https://teams.microsoft.com/l/chat/0/0?users=' + encodeURIComponent(a.email) + '&message=' + encodeURIComponent(msg);
+    $('tMail').href = 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(a.email) + '&subject=' + encodeURIComponent('Token ' + code + ' - ' + plate) + '&body=' + encodeURIComponent(msg);
+  }
+  $('plate').value = ''; $('adv').value = '';
+  say(mail ? '' : 'Office ' + o.no + ' has no email yet, so there is no Teams button. Add it under "Offices and advisors".');
+  draw();
+});
+
+$('setup').addEventListener('click', e => {
+  const L = e.target.dataset?.save;
+  if (!L) return;
+  const name = $('n' + L).value.trim(), email = $('m' + L).value.trim();
+  if (email && !okMail(email)) { say('That email does not look right.'); return; }
+  S.offices[L] = { name, email };
+  if (save()) { e.target.textContent = 'Saved'; setTimeout(() => e.target.textContent = 'Save', 1500); say(''); draw(); }
+});
+$('clean').addEventListener('click', () => {
+  const b = $('clean');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = "Tap again: clear today's tokens"; return; }
+  b.dataset.sure = ''; b.textContent = "Clear today's tokens";
+  S.tokens = []; save(); draw(); $('cleanMsg').textContent = ' Cleared.';
+});
+setInterval(() => { if (today() !== day) { day = today(); S.tokens = []; save(); draw(); } }, 60000);
+}
+</script>
+</body>
+</html>
